@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+venv/
+.venv/
+
+# Database & uploads
+backend/data/*.db
+backend/uploads/*.pdf
+backend/uploads/
+backend/.env
+backend/.pytest_cache/
+backend/.mypy_cache/
+backend/.ruff_cache/
+
+# Node
+node_modules/
+frontend/dist/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# Environment
+.env
+.env.local
+
+# Private statements
+statements/
+
+# Personal data
+dinesh-statements/
+/*.pdf
+exports/
+config/bulk_ingest.yaml
+!config/bulk_ingest.example.yaml
+backend/reference_data.py
+
+# Dev-only planning/spec artifacts
+.dev/
+openspec
+plans
+
+# AI tool local artifacts
+memory/
+.claude/settings.local.json
+.codex/
+.gemini/
+.opencode/

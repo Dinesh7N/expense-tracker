@@ -1,0 +1,23 @@
+accounts:
+  - holder_name: Primary
+    account_type: credit_card
+    bank_name: HDFC
+    account_identifier: "1234"
+    label: Example rewards card
+  - holder_name: Primary
+    account_type: savings
+    bank_name: HDFC
+    account_identifier: "5678"
+    label: Example savings account
+
+file_rules:
+  - prefix: "Example_HDFC_Bank_"
+    source_type: hdfc_bank
+    password: "STATEMENT_PASSWORD"
+    holder_name: Primary
+  - prefix: "1234XXXXXXXX5678_"
+    source_type: hdfc_cc
+    password: "CARD_PASSWORD"
+    holders:
+      - pattern: "PRIMARY HOLDER NAME"
+        name: Primary
