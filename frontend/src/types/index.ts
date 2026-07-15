@@ -11,6 +11,7 @@ export interface Category {
   name: string;
   icon: string | null;
   parent_id: number | null;
+  exclude_from_analytics: boolean;
   rules: CategoryRule[];
   children: Category[];
 }

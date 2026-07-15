@@ -42,6 +42,16 @@ export default function CategoriesPage() {
     await loadCategories();
   }
 
+  async function handleToggleAnalyticsExclusion(category: Category) {
+    await api.updateCategory(category.id, {
+      name: category.name,
+      icon: category.icon,
+      parent_id: category.parent_id,
+      exclude_from_analytics: !category.exclude_from_analytics,
+    });
+    await loadCategories();
+  }
+
   async function handleCreateRule() {
     if (!newRuleKeyword.trim() || !ruleCategoryId) {
       return;
@@ -97,13 +107,28 @@ export default function CategoriesPage() {
                   {category.rules.length} rule(s)
                 </p>
               </div>
-              <button
-                className="text-xs text-rose-300"
-                onClick={() => void handleDeleteCategory(category.id)}
-                type="button"
-              >
-                Delete
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  className={
+                    category.exclude_from_analytics
+                      ? "rounded-full border border-amber-300/40 bg-amber-300/10 px-3 py-1 text-xs font-medium text-amber-200"
+                      : "rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-zinc-400"
+                  }
+                  onClick={() => void handleToggleAnalyticsExclusion(category)}
+                  type="button"
+                >
+                  {category.exclude_from_analytics
+                    ? "Excluded from analytics"
+                    : "Included in analytics"}
+                </button>
+                <button
+                  className="text-xs text-rose-300"
+                  onClick={() => void handleDeleteCategory(category.id)}
+                  type="button"
+                >
+                  Delete
+                </button>
+              </div>
             </div>
           ))}
         </div>

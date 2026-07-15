@@ -5,6 +5,7 @@ class CategoryBase(BaseModel):
     name: str
     icon: str | None = None
     parent_id: int | None = None
+    exclude_from_analytics: bool = False
 
 
 class CategoryCreate(CategoryBase):
