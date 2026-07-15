@@ -16,6 +16,13 @@ import type {
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
+type CategoryPayload = {
+  name: string;
+  icon?: string | null;
+  parent_id?: number | null;
+  exclude_from_analytics?: boolean;
+};
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const isFormData = init?.body instanceof FormData;
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -68,15 +75,12 @@ export const api = {
     }),
   deleteAccount: (accountId: number) =>
     request<void>(`/api/accounts/${accountId}`, { method: "DELETE" }),
-  createCategory: (payload: { name: string; icon?: string | null }) =>
+  createCategory: (payload: CategoryPayload) =>
     request<Category>("/api/categories", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  updateCategory: (
-    categoryId: number,
-    payload: { name: string; icon?: string | null },
-  ) =>
+  updateCategory: (categoryId: number, payload: CategoryPayload) =>
     request<Category>(`/api/categories/${categoryId}`, {
       method: "PUT",
       body: JSON.stringify(payload),

@@ -39,11 +39,12 @@ def seed_ledger(session: Session) -> None:
         holder_name="Bob", account_type="credit_card", bank_name="HDFC", label="Addon"
     )
     groceries = Category(name="Groceries")
-    session.add_all([primary, secondary, groceries])
+    investments = Category(name="Investments/SIP", exclude_from_analytics=True)
+    session.add_all([primary, secondary, groceries, investments])
     session.flush()
 
     upload = Upload(
-        filename="sample.pdf", file_hash="hash", source_type="hdfc_cc", transaction_count=4
+        filename="sample.pdf", file_hash="hash", source_type="hdfc_cc", transaction_count=5
     )
     session.add(upload)
     session.flush()
@@ -66,6 +67,16 @@ def seed_ledger(session: Session) -> None:
         upload_id=upload.id,
         section="domestic",
     )
+    excluded_txn = Transaction(
+        date=date(2026, 3, 4),
+        description="Monthly SIP",
+        amount=Decimal("2000.00"),
+        account_id=primary.id,
+        category_id=investments.id,
+        upload_id=upload.id,
+        section="domestic",
+        counterparty="Zerodha",
+    )
     transfer_debit = Transaction(
         date=date(2026, 3, 5),
         description="Credit Card Payment",
@@ -84,7 +95,7 @@ def seed_ledger(session: Session) -> None:
         section="international",
         counterparty="Netflix",
     )
-    session.add_all([grocery_txn, uncategorized_txn, transfer_debit, other_holder])
+    session.add_all([grocery_txn, uncategorized_txn, excluded_txn, transfer_debit, other_holder])
     session.flush()
     session.add(
         TransferLink(
@@ -127,3 +138,15 @@ def test_top_merchants_uses_counterparty_and_ignores_linked_transfers() -> None:
 
     assert rows[0]["description"] == "BigBasket"
     assert all(row["description"] != "Credit Card Payment" for row in rows)
+    assert all(row["description"] != "Zerodha" for row in rows)
+
+
+def test_card_comparison_excludes_analytics_categories() -> None:
+    session = make_session()
+    seed_ledger(session)
+
+    comparison = analytics.card_comparison(session)
+
+    assert comparison["by_holder"] == [
+        {"holder_name": "Alice", "total": 750.0, "domestic": 750.0}
+    ]

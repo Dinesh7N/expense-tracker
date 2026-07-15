@@ -6,21 +6,23 @@ from app.database import Base, SessionLocal, engine
 from app.models.category import Category, CategoryRule
 
 DEFAULT_CATEGORIES = [
-    ("Groceries", None),
-    ("Dining", None),
-    ("Food Delivery", None),
-    ("Shopping", None),
-    ("Subscriptions", None),
-    ("Fuel", None),
-    ("Travel", None),
-    ("Entertainment", None),
-    ("Utilities", None),
-    ("Health & Pharmacy", None),
-    ("Education", None),
-    ("Insurance", None),
-    ("EMI/Loans", None),
-    ("Government/Tax", None),
-    ("Other", None),
+    ("Groceries", None, False),
+    ("Dining", None, False),
+    ("Food Delivery", None, False),
+    ("Shopping", None, False),
+    ("Subscriptions", None, False),
+    ("Fuel", None, False),
+    ("Travel", None, False),
+    ("Entertainment", None, False),
+    ("Utilities", None, False),
+    ("Health & Pharmacy", None, False),
+    ("Education", None, False),
+    ("Insurance", None, False),
+    ("EMI/Loans", None, True),
+    ("CC Payments", None, True),
+    ("Investments/SIP", None, True),
+    ("Government/Tax", None, False),
+    ("Other", None, False),
 ]
 
 DEFAULT_RULES = {
@@ -55,17 +57,25 @@ DEFAULT_RULES = {
     "Entertainment": ["bookmyshow", "pvr", "inox"],
     "Insurance": ["lic", "acko"],
     "Education": ["udemy", "coursera"],
+    "CC Payments": ["cc payment", "credit card payment", "neft/imps to hdfc cc"],
+    "Investments/SIP": ["sip auto debit", "mutual fund", "zerodha", "groww"],
 }
 
 
 def seed_default_categories(db: Session) -> None:
     category_ids: dict[str, int] = {}
-    for name, icon in DEFAULT_CATEGORIES:
+    for name, icon, exclude_from_analytics in DEFAULT_CATEGORIES:
         category = db.query(Category).filter(Category.name == name).first()
         if category is None:
-            category = Category(name=name, icon=icon)
+            category = Category(
+                name=name,
+                icon=icon,
+                exclude_from_analytics=exclude_from_analytics,
+            )
             db.add(category)
             db.flush()
+        elif exclude_from_analytics:
+            category.exclude_from_analytics = exclude_from_analytics
         category_ids[name] = category.id
 
     for category_name, keywords in DEFAULT_RULES.items():

@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-from sqlalchemy import and_, distinct, func, text
+from sqlalchemy import and_, distinct, func, or_, text
 from sqlalchemy.orm import Session
 
 from app.models.account import Account
@@ -42,10 +42,19 @@ def _exclude_transfer_links(query):
     ).filter(TransferLink.id.is_(None))
 
 
+def _analytics_category_filter():
+    return or_(Category.id.is_(None), Category.exclude_from_analytics.is_(False))
+
+
+def _exclude_analytics_categories(query):
+    return query.outerjoin(Category).filter(_analytics_category_filter())
+
+
 def _spend_query(db: Session):
     query = db.query(Transaction).join(Account)
     query = _active_transactions(query)
     query = _exclude_transfer_links(query)
+    query = _exclude_analytics_categories(query)
     return query.filter(Transaction.is_credit.is_(False))
 
 
@@ -68,6 +77,7 @@ def spending_by_category(
     )
     query = _active_transactions(query)
     query = _exclude_transfer_links(query).filter(Transaction.is_credit.is_(False))
+    query = query.filter(_analytics_category_filter())
     query = _apply_filters(query, holder, date_from, date_to, account_type)
     rows = query.group_by(Transaction.category_id, Category.name).all()
 
@@ -97,6 +107,7 @@ def monthly_trend(
     )
     query = _active_transactions(query)
     query = _exclude_transfer_links(query).filter(Transaction.is_credit.is_(False))
+    query = _exclude_analytics_categories(query)
     query = _apply_filters(query, holder, None, None, account_type)
     rows = (
         query.group_by(text("1"), Account.holder_name)
@@ -139,6 +150,7 @@ def top_merchants(
     )
     query = _active_transactions(query)
     query = _exclude_transfer_links(query).filter(Transaction.is_credit.is_(False))
+    query = _exclude_analytics_categories(query)
     query = _apply_filters(query, holder, date_from, date_to, account_type)
     rows = (
         query.group_by(func.coalesce(Transaction.counterparty, Transaction.description))
@@ -162,6 +174,7 @@ def card_comparison(db: Session, date_from: str | None = None, date_to: str | No
     )
     query = _active_transactions(query)
     query = _exclude_transfer_links(query).filter(Transaction.is_credit.is_(False))
+    query = _exclude_analytics_categories(query)
     if date_from:
         query = query.filter(Transaction.date >= date_from)
     if date_to:
@@ -213,6 +226,7 @@ def summary(
     )
     query = _active_transactions(query)
     query = _exclude_transfer_links(query).filter(Transaction.is_credit.is_(False))
+    query = _exclude_analytics_categories(query)
     query = _apply_filters(query, holder, date_from, date_to, account_type)
     r = query.one()
 
@@ -232,6 +246,7 @@ def summary(
     )
     cat_query = _active_transactions(cat_query)
     cat_query = _exclude_transfer_links(cat_query).filter(Transaction.is_credit.is_(False))
+    cat_query = cat_query.filter(_analytics_category_filter())
     cat_query = _apply_filters(cat_query, holder, date_from, date_to, account_type)
     top_cat = (
         cat_query.group_by(Transaction.category_id, Category.name)

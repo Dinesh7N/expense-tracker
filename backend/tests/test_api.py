@@ -264,6 +264,32 @@ def test_bulk_update_rejects_unknown_category() -> None:
     assert response.json()["detail"] == "Category not found"
 
 
+def test_category_exclude_from_analytics_flag_round_trip() -> None:
+    reset_db()
+
+    create_response = client.post(
+        "/api/categories",
+        json={"name": "Investments/SIP", "exclude_from_analytics": True},
+    )
+
+    assert create_response.status_code == 201
+    created = create_response.json()
+    assert created["exclude_from_analytics"] is True
+
+    update_response = client.put(
+        f"/api/categories/{created['id']}",
+        json={
+            "name": "Investments/SIP",
+            "icon": None,
+            "parent_id": None,
+            "exclude_from_analytics": False,
+        },
+    )
+
+    assert update_response.status_code == 200
+    assert update_response.json()["exclude_from_analytics"] is False
+
+
 def test_transaction_delete_and_rename() -> None:
     reset_db()
     session = TestingSessionLocal()

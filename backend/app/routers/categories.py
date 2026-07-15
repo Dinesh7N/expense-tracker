@@ -43,7 +43,12 @@ def create_category(payload: CategoryCreate, db: Session = Depends(get_db)):
     if payload.parent_id is not None:
         if not db.get(Category, payload.parent_id):
             raise HTTPException(400, "Parent category not found")
-    cat = Category(name=payload.name, icon=payload.icon, parent_id=payload.parent_id)
+    cat = Category(
+        name=payload.name,
+        icon=payload.icon,
+        parent_id=payload.parent_id,
+        exclude_from_analytics=payload.exclude_from_analytics,
+    )
     db.add(cat)
     db.commit()
     db.refresh(cat)
@@ -60,6 +65,7 @@ def update_category(category_id: int, payload: CategoryUpdate, db: Session = Dep
     cat.name = payload.name
     cat.icon = payload.icon
     cat.parent_id = payload.parent_id
+    cat.exclude_from_analytics = payload.exclude_from_analytics
     db.commit()
     db.refresh(cat)
     return cat
