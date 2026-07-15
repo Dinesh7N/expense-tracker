@@ -58,7 +58,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  updateAccount: (accountId: number, payload: Omit<Account, "id" | "created_at">) =>
+  updateAccount: (
+    accountId: number,
+    payload: Omit<Account, "id" | "created_at">,
+  ) =>
     request<Account>(`/api/accounts/${accountId}`, {
       method: "PUT",
       body: JSON.stringify(payload),

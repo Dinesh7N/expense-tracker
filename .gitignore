@@ -19,6 +19,8 @@ backend/.ruff_cache/
 node_modules/
 frontend/dist/
 
+docs/features/reviews
+
 # IDE
 .vscode/
 .idea/

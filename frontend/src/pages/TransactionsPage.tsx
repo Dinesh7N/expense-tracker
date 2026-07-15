@@ -8,8 +8,8 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
-  useRef,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -35,6 +35,7 @@ export default function TransactionsPage() {
   });
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingDescription, setEditingDescription] = useState("");
+  const editingInputRef = useRef<HTMLInputElement | null>(null);
   const saveInFlightRef = useRef(false);
 
   const loadData = useCallback(async () => {
@@ -57,6 +58,12 @@ export default function TransactionsPage() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (editingId !== null) {
+      editingInputRef.current?.focus();
+    }
+  }, [editingId]);
 
   const updateCategory = useCallback(
     async (transactionId: number, categoryId: number | null) => {
@@ -120,7 +127,9 @@ export default function TransactionsPage() {
     }
 
     await api.deleteTransaction(transactionId);
-    setTransactions((current) => current.filter((item) => item.id !== transactionId));
+    setTransactions((current) =>
+      current.filter((item) => item.id !== transactionId),
+    );
     setSelectedIds((current) => current.filter((id) => id !== transactionId));
     setEditingId((current) => (current === transactionId ? null : current));
   }, []);
@@ -170,7 +179,7 @@ export default function TransactionsPage() {
           if (isEditing) {
             return (
               <input
-                autoFocus
+                ref={editingInputRef}
                 className="w-full rounded-xl border border-emerald-400/30 bg-zinc-950 px-3 py-2"
                 value={editingDescription}
                 onBlur={() => void saveDescription(transaction)}

@@ -4,8 +4,8 @@ import { cn } from "./lib/utils";
 import AccountsPage from "./pages/AccountsPage";
 import CategoriesPage from "./pages/CategoriesPage";
 import DashboardPage from "./pages/DashboardPage";
-import TransfersPage from "./pages/TransfersPage";
 import TransactionsPage from "./pages/TransactionsPage";
+import TransfersPage from "./pages/TransfersPage";
 import UploadPage from "./pages/UploadPage";
 
 const links = [

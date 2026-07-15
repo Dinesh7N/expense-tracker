@@ -36,10 +36,16 @@ def extract_merchant_key(description: str, counterparty: str | None, section: st
 
 
 def normalize_merchant(merchant: str) -> str:
-    """Normalize merchant name for dedup (lowercase, strip location/whitespace)."""
+    """Normalize merchant name for dedup (lowercase, strip optional suffixes/whitespace)."""
     m = merchant.lower().strip()
-    # Remove common location suffixes
-    m = re.sub(r"\s*(hyderabad|bangalore|bengaluru|mumbai|delhi|gurgaon|noida|chennai|k\s*v\s*rangar\w*|rangareddy|sangareddy|medchal|ranga\s*reddy)\s*$", "", m, flags=re.IGNORECASE)
+    configured_suffixes = [
+        suffix.strip()
+        for suffix in os.getenv("MERCHANT_LOCATION_SUFFIXES", "").split(",")
+        if suffix.strip()
+    ]
+    if configured_suffixes:
+        suffix_pattern = "|".join(re.escape(suffix.lower()) for suffix in configured_suffixes)
+        m = re.sub(rf"\s*({suffix_pattern})\s*$", "", m, flags=re.IGNORECASE)
     m = re.sub(r"\s+", " ", m).strip()
     return m
 
@@ -245,7 +251,8 @@ def main() -> None:
         merchant_groups = get_unique_merchants(db)
         # Use the first original variant as the representative for LLM
         merchants_for_llm = [variants[0] for variants in merchant_groups.values()]
-        print(f"  {len(merchants_for_llm)} unique merchants (from {db.query(Transaction).count()} txns)\n")
+        transaction_count = db.query(Transaction).count()
+        print(f"  {len(merchants_for_llm)} unique merchants (from {transaction_count} txns)\n")
 
         # Step 2: Batch LLM categorization
         llm_results = batch_categorize_llm(merchants_for_llm)

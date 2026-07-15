@@ -10,7 +10,9 @@ export interface Category {
   id: number;
   name: string;
   icon: string | null;
+  parent_id: number | null;
   rules: CategoryRule[];
+  children: Category[];
 }
 
 export interface Account {

@@ -135,7 +135,7 @@ frontend/
 
 See `backend/.env.example`:
 - `DATABASE_URL` — PostgreSQL connection string
-- `LLM_PROVIDER` — `openai` or `anthropic`
+- `LLM_PROVIDER` — `openai`, `anthropic`, `ollama`, or `openrouter`
 - `LLM_MODEL` — model name for categorization
 - `LLM_API_KEY` — API key (optional; rule-based categorization works without it)
 

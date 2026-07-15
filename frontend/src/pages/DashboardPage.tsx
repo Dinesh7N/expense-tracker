@@ -292,7 +292,10 @@ export default function DashboardPage() {
           <h2 className="text-lg font-semibold">Holder split</h2>
           <div className="mt-6 space-y-4 text-sm">
             {comparison?.by_holder.map((item) => (
-              <div key={item.holder_name} className="rounded-2xl border border-white/10 p-4">
+              <div
+                key={item.holder_name}
+                className="rounded-2xl border border-white/10 p-4"
+              >
                 <p className="text-zinc-400">{item.holder_name}</p>
                 <p className="mt-2 text-xl font-semibold">
                   {formatCurrency(item.total)}
