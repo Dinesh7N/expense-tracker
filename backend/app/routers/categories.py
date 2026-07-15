@@ -20,7 +20,10 @@ def list_categories(db: Session = Depends(get_db)):
     """List top-level categories with their children (subcategories) nested."""
     return (
         db.query(Category)
-        .options(subqueryload(Category.children).subqueryload(Category.rules), subqueryload(Category.rules))
+        .options(
+            subqueryload(Category.children).subqueryload(Category.rules),
+            subqueryload(Category.rules),
+        )
         .filter(Category.parent_id.is_(None))
         .order_by(Category.name)
         .all()

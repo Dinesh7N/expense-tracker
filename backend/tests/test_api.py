@@ -1,10 +1,13 @@
 from collections.abc import Generator
 from datetime import date
+from io import BytesIO
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+from starlette.datastructures import UploadFile
 
 from app.database import Base, get_db
 from app.main import app
@@ -96,6 +99,53 @@ def fake_parse_result() -> ParseResult:
     )
 
 
+def test_parse_pdf_deletes_preview_temp_file(monkeypatch) -> None:
+    from app.routers import uploads
+
+    parsed_paths: list[Path] = []
+
+    class FakeParser:
+        def parse(self, path, **_kwargs):
+            parsed_path = Path(path)
+            assert parsed_path.exists()
+            parsed_paths.append(parsed_path)
+            return ParseResult(transactions=[], file_hash="temp-cleanup", sections={})
+
+    monkeypatch.setattr(uploads.registry, "get", lambda _source_type: FakeParser())
+
+    result = uploads._parse_pdf(
+        UploadFile(file=BytesIO(b"%PDF-1.4 fake"), filename="statement.pdf"),
+        "hdfc_cc",
+        password=None,
+    )
+
+    assert result.file_hash == "temp-cleanup"
+    assert parsed_paths
+    assert not parsed_paths[0].exists()
+
+
+def test_parse_pdf_persists_ingested_file(monkeypatch, tmp_path) -> None:
+    from app.routers import uploads
+
+    class FakeParser:
+        def parse(self, path, **_kwargs):
+            assert Path(path).exists()
+            return ParseResult(transactions=[], file_hash="persisted-hash", sections={})
+
+    monkeypatch.setattr(uploads.registry, "get", lambda _source_type: FakeParser())
+    monkeypatch.setattr(uploads, "UPLOAD_DIR", tmp_path)
+
+    result = uploads._parse_pdf(
+        UploadFile(file=BytesIO(b"%PDF-1.4 fake"), filename="statement.pdf"),
+        "hdfc_cc",
+        password=None,
+        persist_file=True,
+    )
+
+    assert result.file_hash == "persisted-hash"
+    assert (tmp_path / "persisted-hash.pdf").exists()
+
+
 def test_health_endpoint() -> None:
     response = client.get("/api/health")
     assert response.status_code == 200
@@ -161,7 +211,10 @@ def test_transactions_and_dashboard_endpoints(monkeypatch) -> None:
         },
     )
 
-    transactions_response = client.get("/api/transactions", params={"holder": "alice"})
+    transactions_response = client.get(
+        "/api/transactions",
+        params={"holder": "alice", "account_type": "credit_card"},
+    )
     assert transactions_response.status_code == 200
     transactions = transactions_response.json()
     assert len(transactions) == 1
@@ -179,6 +232,36 @@ def test_transactions_and_dashboard_endpoints(monkeypatch) -> None:
     spending_response = client.get("/api/dashboard/spending-by-category", params={"card": "all"})
     assert spending_response.status_code == 200
     assert len(spending_response.json()) >= 1
+
+
+def test_bulk_update_rejects_unknown_category() -> None:
+    reset_db()
+    session = TestingSessionLocal()
+    account = session.query(Account).filter(Account.holder_name == "Alice").one()
+    upload = Upload(
+        filename="seed.pdf", file_hash="bulk-hash", source_type="hdfc_cc", transaction_count=1
+    )
+    session.add(upload)
+    session.flush()
+    transaction = Transaction(
+        date=date(2026, 3, 10),
+        description="Bulk Update Candidate",
+        amount=100,
+        account_id=account.id,
+        upload_id=upload.id,
+    )
+    session.add(transaction)
+    session.commit()
+    session.refresh(transaction)
+    session.close()
+
+    response = client.patch(
+        "/api/transactions/bulk",
+        json={"transaction_ids": [transaction.id], "category_id": 99999},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Category not found"
 
 
 def test_transaction_delete_and_rename() -> None:

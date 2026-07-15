@@ -17,7 +17,10 @@ const sources: Array<{ value: SourceType; label: string }> = [
   { value: "kotak_bank", label: "Kotak Bank" },
 ];
 
-const sourceAccountFilters: Record<Exclude<SourceType, "hdfc_cc">, { bank: string; type: string }> = {
+const sourceAccountFilters: Record<
+  Exclude<SourceType, "hdfc_cc">,
+  { bank: string; type: string }
+> = {
   hdfc_bank: { bank: "HDFC", type: "savings" },
   sbi_bank: { bank: "SBI", type: "savings" },
   kotak_bank: { bank: "Kotak", type: "savings" },
@@ -36,13 +39,15 @@ export default function UploadPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    void Promise.all([api.listAccounts(), api.listCategories(), api.listUploads()]).then(
-      ([accountData, categoryData, uploadData]) => {
-        setAccounts(accountData);
-        setCategories(categoryData);
-        setUploads(uploadData);
-      },
-    );
+    void Promise.all([
+      api.listAccounts(),
+      api.listCategories(),
+      api.listUploads(),
+    ]).then(([accountData, categoryData, uploadData]) => {
+      setAccounts(accountData);
+      setCategories(categoryData);
+      setUploads(uploadData);
+    });
   }, []);
 
   const flatTransactions = useMemo(() => {
@@ -65,7 +70,9 @@ export default function UploadPage() {
     }
     const filter = sourceAccountFilters[sourceType];
     return accounts.filter(
-      (account) => account.bank_name === filter.bank && account.account_type === filter.type,
+      (account) =>
+        account.bank_name === filter.bank &&
+        account.account_type === filter.type,
     );
   }, [accounts, sourceType]);
 

@@ -25,7 +25,10 @@ export default function AccountsPage() {
   }, [loadAccounts]);
 
   const isEditing = editingId !== null;
-  const title = useMemo(() => (isEditing ? "Edit account" : "Add account"), [isEditing]);
+  const title = useMemo(
+    () => (isEditing ? "Edit account" : "Add account"),
+    [isEditing],
+  );
 
   function resetForm() {
     setEditingId(null);
@@ -88,14 +91,20 @@ export default function AccountsPage() {
             placeholder="Holder name"
             value={form.holder_name}
             onChange={(event) =>
-              setForm((current) => ({ ...current, holder_name: event.target.value }))
+              setForm((current) => ({
+                ...current,
+                holder_name: event.target.value,
+              }))
             }
           />
           <select
             className="rounded-2xl border border-white/10 bg-zinc-950 px-3 py-2"
             value={form.account_type}
             onChange={(event) =>
-              setForm((current) => ({ ...current, account_type: event.target.value }))
+              setForm((current) => ({
+                ...current,
+                account_type: event.target.value,
+              }))
             }
           >
             <option value="credit_card">Credit card</option>
@@ -106,7 +115,10 @@ export default function AccountsPage() {
             placeholder="Bank name"
             value={form.bank_name}
             onChange={(event) =>
-              setForm((current) => ({ ...current, bank_name: event.target.value }))
+              setForm((current) => ({
+                ...current,
+                bank_name: event.target.value,
+              }))
             }
           />
           <input
@@ -114,7 +126,10 @@ export default function AccountsPage() {
             placeholder="Account identifier (optional)"
             value={form.account_identifier}
             onChange={(event) =>
-              setForm((current) => ({ ...current, account_identifier: event.target.value }))
+              setForm((current) => ({
+                ...current,
+                account_identifier: event.target.value,
+              }))
             }
           />
           <input
@@ -166,14 +181,19 @@ export default function AccountsPage() {
             </thead>
             <tbody>
               {accounts.map((account) => (
-                <tr key={account.id} className="border-t border-white/10 align-top">
+                <tr
+                  key={account.id}
+                  className="border-t border-white/10 align-top"
+                >
                   <td className="px-4 py-3">{account.holder_name}</td>
                   <td className="px-4 py-3">{account.account_type}</td>
                   <td className="px-4 py-3">{account.bank_name}</td>
                   <td className="px-4 py-3 text-zinc-400">
                     {account.account_identifier ?? "-"}
                   </td>
-                  <td className="px-4 py-3 text-zinc-400">{account.label ?? "-"}</td>
+                  <td className="px-4 py-3 text-zinc-400">
+                    {account.label ?? "-"}
+                  </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-3">
                       <button
@@ -197,7 +217,9 @@ export default function AccountsPage() {
             </tbody>
           </table>
           {accounts.length === 0 ? (
-            <div className="px-4 py-6 text-sm text-zinc-500">No accounts configured yet.</div>
+            <div className="px-4 py-6 text-sm text-zinc-500">
+              No accounts configured yet.
+            </div>
           ) : null}
         </div>
       </section>

@@ -1,5 +1,6 @@
 import shutil
 import tempfile
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
@@ -7,7 +8,6 @@ from sqlalchemy.orm import Session
 from app.config import UPLOAD_DIR
 from app.database import get_db
 from app.models.account import Account
-from app.models.category import Category
 from app.models.transaction import Transaction
 from app.models.upload import Upload
 from app.schemas.upload import (
@@ -17,7 +17,7 @@ from app.schemas.upload import (
     UploadOut,
     UploadPreviewResponse,
 )
-from app.services.categorizer import auto_categorize
+from app.services.categorizer import CategorizationContext, auto_categorize
 from app.services.parser_registry import registry
 
 router = APIRouter(prefix="/api/uploads", tags=["uploads"])
@@ -35,6 +35,7 @@ def _parse_pdf(
     source_type: str,
     password: str | None,
     account: Account | None = None,
+    persist_file: bool = False,
 ):
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(400, "Only PDF files are accepted")
@@ -46,7 +47,7 @@ def _parse_pdf(
 
     with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
         shutil.copyfileobj(file.file, tmp)
-        tmp_path = tmp.name
+        tmp_path = Path(tmp.name)
 
     try:
         result = parser.parse(
@@ -55,14 +56,17 @@ def _parse_pdf(
             holder_name=account.holder_name if account else None,
             account_identifier=account.account_identifier if account else None,
         )
+        if persist_file:
+            final_path = UPLOAD_DIR / f"{result.file_hash}.pdf"
+            if not final_path.exists():
+                shutil.move(str(tmp_path), str(final_path))
+                tmp_path = final_path
+        return result
     except Exception as error:
         raise HTTPException(422, f"Failed to parse PDF: {error}") from error
-
-    final_path = UPLOAD_DIR / f"{result.file_hash}.pdf"
-    if not final_path.exists():
-        shutil.move(tmp_path, str(final_path))
-
-    return result
+    finally:
+        if tmp_path.exists() and not tmp_path.is_relative_to(UPLOAD_DIR):
+            tmp_path.unlink(missing_ok=True)
 
 
 def _get_account(db: Session, account_id: int | None) -> Account | None:
@@ -108,12 +112,16 @@ def _resolve_account_id(
     return account.id
 
 
-def _categorized_transaction(db: Session, parsed_txn) -> ParsedTransaction:
-    category_id = auto_categorize(parsed_txn.description, db, counterparty=parsed_txn.counterparty)
-    category_name = None
-    if category_id is not None:
-        category = db.get(Category, category_id)
-        category_name = category.name if category else None
+def _categorized_transaction(
+    db: Session, parsed_txn, context: CategorizationContext
+) -> ParsedTransaction:
+    category_id = auto_categorize(
+        parsed_txn.description,
+        db,
+        counterparty=parsed_txn.counterparty,
+        context=context,
+    )
+    category_name = context.category_name(db, category_id) if category_id is not None else None
 
     return ParsedTransaction(
         date=parsed_txn.date,
@@ -146,7 +154,16 @@ def _create_upload_record(db: Session, payload: UploadConfirmRequest) -> Upload:
     db.add(upload)
     db.flush()
 
+    account_id_cache: dict[tuple[str, str, int | None], int] = {}
     for transaction in payload.transactions:
+        cache_key = (payload.source_type, transaction.card_holder, payload.account_id)
+        if cache_key not in account_id_cache:
+            account_id_cache[cache_key] = _resolve_account_id(
+                db,
+                payload.source_type,
+                transaction.card_holder,
+                account_id=payload.account_id,
+            )
         db.add(
             Transaction(
                 date=transaction.date,
@@ -155,12 +172,7 @@ def _create_upload_record(db: Session, payload: UploadConfirmRequest) -> Upload:
                 is_credit=transaction.is_credit,
                 transaction_type=transaction.transaction_type,
                 payment_method=transaction.payment_method,
-                account_id=_resolve_account_id(
-                    db,
-                    payload.source_type,
-                    transaction.card_holder,
-                    account_id=payload.account_id,
-                ),
+                account_id=account_id_cache[cache_key],
                 category_id=transaction.suggested_category_id,
                 section=transaction.section,
                 counterparty=transaction.counterparty,
@@ -193,9 +205,11 @@ def preview_upload(
     duplicate = db.query(Upload).filter(Upload.file_hash == result.file_hash).first() is not None
 
     sections: dict[str, list[ParsedTransaction]] = {}
+    categorization_context = CategorizationContext.load(db)
     for section_name, transactions in result.sections.items():
         sections[section_name] = [
-            _categorized_transaction(db, transaction) for transaction in transactions
+            _categorized_transaction(db, transaction, categorization_context)
+            for transaction in transactions
         ]
 
     return UploadPreviewResponse(
@@ -230,12 +244,14 @@ def ingest_upload(
         source_type,
         password,
         account=account if source_type != "hdfc_cc" else None,
+        persist_file=True,
     )
     if db.query(Upload).filter(Upload.file_hash == result.file_hash).first():
         raise HTTPException(409, "This statement has already been uploaded")
 
+    categorization_context = CategorizationContext.load(db)
     parsed_transactions = [
-        _categorized_transaction(db, transaction)
+        _categorized_transaction(db, transaction, categorization_context)
         for transactions in result.sections.values()
         for transaction in transactions
     ]

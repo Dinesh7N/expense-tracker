@@ -1,4 +1,4 @@
-"""Remap LLM-generated categories to match user's preferred hierarchy from money manager app."""
+"""Remap LLM-generated categories to a configurable hierarchy."""
 
 from app.database import SessionLocal
 from app.models.category import Category, CategoryRule
@@ -10,16 +10,16 @@ REMAP = {
     "Food & Dining": "Food",
     "EMI & Loans": "Loan",
     "Education": "Self-development",
-    "Kids & Baby": "Mihira",
+    "Kids & Baby": "Children",
     "Transport": "Transportation",
     "Entertainment": "Social Life",
     "Travel": "Social Life",  # merge into Social Life
 
     # Merge into parent
-    "Groceries": ("Household", "Groceries"),          # becomes subcategory of Household
-    "Utilities": ("Household", "Utilities"),            # becomes subcategory of Household
-    "Beauty & Wellness": ("Shopping", "Beauty"),        # becomes subcategory of Shopping
-    "Insurance": ("Health", "Insurance"),               # becomes subcategory of Health
+    "Groceries": ("Household", "Groceries"),  # becomes subcategory of Household
+    "Utilities": ("Household", "Utilities"),  # becomes subcategory of Household
+    "Beauty & Wellness": ("Shopping", "Beauty"),  # becomes subcategory of Shopping
+    "Insurance": ("Health", "Insurance"),  # becomes subcategory of Health
     "Health & Medical": "Health",
 
     # Keep as-is
@@ -53,8 +53,17 @@ def main() -> None:
                     print(f"  Created parent: {parent_name}")
 
         # Also ensure these exist
-        for name in ("Food", "Health", "Social Life", "Self-development",
-                      "Mihira", "Transportation", "Loan", "Fitness", "Gift"):
+        for name in (
+            "Food",
+            "Health",
+            "Social Life",
+            "Self-development",
+            "Children",
+            "Transportation",
+            "Loan",
+            "Fitness",
+            "Gift",
+        ):
             if name not in existing:
                 cat = Category(name=name)
                 db.add(cat)
@@ -100,15 +109,24 @@ def main() -> None:
                     txn_count = (
                         db.query(Transaction)
                         .filter(Transaction.category_id == old_cat.id)
-                        .update({Transaction.category_id: target_cat.id}, synchronize_session="fetch")
+                        .update(
+                            {Transaction.category_id: target_cat.id},
+                            synchronize_session="fetch",
+                        )
                     )
                     rule_count = (
                         db.query(CategoryRule)
                         .filter(CategoryRule.category_id == old_cat.id)
-                        .update({CategoryRule.category_id: target_cat.id}, synchronize_session="fetch")
+                        .update(
+                            {CategoryRule.category_id: target_cat.id},
+                            synchronize_session="fetch",
+                        )
                     )
                     db.delete(old_cat)
-                    print(f"  Merge: {old_name} -> {new_name} ({txn_count} txns, {rule_count} rules)")
+                    print(
+                        f"  Merge: {old_name} -> {new_name} "
+                        f"({txn_count} txns, {rule_count} rules)"
+                    )
                 else:
                     # Just rename
                     old_cat.name = new_name
@@ -119,7 +137,9 @@ def main() -> None:
 
         # Summary
         print("\n--- Final category tree ---")
-        top_level = db.query(Category).filter(Category.parent_id.is_(None)).order_by(Category.name).all()
+        top_level = (
+            db.query(Category).filter(Category.parent_id.is_(None)).order_by(Category.name).all()
+        )
         for cat in top_level:
             txn_count = db.query(Transaction).filter(Transaction.category_id == cat.id).count()
             child_txns = sum(

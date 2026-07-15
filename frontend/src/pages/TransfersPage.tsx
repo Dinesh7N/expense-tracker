@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
-import type { TransferCandidate, TransferLink, Transaction } from "@/types";
+import type { Transaction, TransferCandidate, TransferLink } from "@/types";
 
 function TransactionSummary({
   label,
@@ -13,13 +13,18 @@ function TransactionSummary({
 }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-      <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">{label}</p>
-      <p className="mt-2 font-medium text-zinc-100">{transaction.description}</p>
+      <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+        {label}
+      </p>
+      <p className="mt-2 font-medium text-zinc-100">
+        {transaction.description}
+      </p>
       <div className="mt-3 space-y-1 text-sm text-zinc-400">
         <p>{transaction.date}</p>
         <p>{formatCurrency(transaction.amount)}</p>
         <p>
-          {transaction.account_holder ?? "Unknown"} · {transaction.bank_name ?? "Bank"}
+          {transaction.account_holder ?? "Unknown"} ·{" "}
+          {transaction.bank_name ?? "Bank"}
         </p>
         <p>{transaction.account_type ?? "-"}</p>
       </div>
@@ -50,23 +55,20 @@ export default function TransfersPage() {
     }
   }, []);
 
-  const confirmCandidate = useCallback(
-    async (candidate: TransferCandidate) => {
-      const link = await api.createTransferLink({
-        transaction_id_1: candidate.debit_transaction.id,
-        transaction_id_2: candidate.credit_transaction.id,
-      });
-      setCandidates((current) =>
-        current.filter(
-          (item) =>
-            item.debit_transaction.id !== candidate.debit_transaction.id ||
-            item.credit_transaction.id !== candidate.credit_transaction.id,
-        ),
-      );
-      setLinks((current) => [link, ...current]);
-    },
-    [],
-  );
+  const confirmCandidate = useCallback(async (candidate: TransferCandidate) => {
+    const link = await api.createTransferLink({
+      transaction_id_1: candidate.debit_transaction.id,
+      transaction_id_2: candidate.credit_transaction.id,
+    });
+    setCandidates((current) =>
+      current.filter(
+        (item) =>
+          item.debit_transaction.id !== candidate.debit_transaction.id ||
+          item.credit_transaction.id !== candidate.credit_transaction.id,
+      ),
+    );
+    setLinks((current) => [link, ...current]);
+  }, []);
 
   const dismissCandidate = useCallback((candidate: TransferCandidate) => {
     setCandidates((current) =>
@@ -90,8 +92,8 @@ export default function TransfersPage() {
           <div>
             <h2 className="text-xl font-semibold">Detect Transfers</h2>
             <p className="mt-2 text-sm text-zinc-400">
-              Scan transaction descriptions for your saved account identifiers, then confirm
-              self-transfer matches.
+              Scan transaction descriptions for your saved account identifiers,
+              then confirm self-transfer matches.
             </p>
           </div>
           <button
@@ -111,14 +113,22 @@ export default function TransfersPage() {
             >
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="grid flex-1 gap-4 md:grid-cols-2">
-                  <TransactionSummary label="Debit" transaction={candidate.debit_transaction} />
-                  <TransactionSummary label="Credit" transaction={candidate.credit_transaction} />
+                  <TransactionSummary
+                    label="Debit"
+                    transaction={candidate.debit_transaction}
+                  />
+                  <TransactionSummary
+                    label="Credit"
+                    transaction={candidate.credit_transaction}
+                  />
                 </div>
                 <div className="min-w-52 rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-sm text-zinc-300">
                   <p className="text-xs uppercase tracking-[0.2em] text-emerald-300/80">
                     Match reason
                   </p>
-                  <p className="mt-2">Identifier: {candidate.matched_account_identifier}</p>
+                  <p className="mt-2">
+                    Identifier: {candidate.matched_account_identifier}
+                  </p>
                   <div className="mt-4 flex gap-2">
                     <button
                       className="rounded-full bg-emerald-400 px-4 py-2 text-sm font-medium text-zinc-950"
@@ -166,17 +176,22 @@ export default function TransfersPage() {
             </thead>
             <tbody>
               {links.map((link) => (
-                <tr key={link.id} className="border-t border-white/10 align-top">
+                <tr
+                  key={link.id}
+                  className="border-t border-white/10 align-top"
+                >
                   <td className="px-4 py-3">
                     <p>{link.transaction_1.description}</p>
                     <p className="mt-1 text-xs text-zinc-500">
-                      {link.transaction_1.date} · {formatCurrency(link.transaction_1.amount)}
+                      {link.transaction_1.date} ·{" "}
+                      {formatCurrency(link.transaction_1.amount)}
                     </p>
                   </td>
                   <td className="px-4 py-3">
                     <p>{link.transaction_2.description}</p>
                     <p className="mt-1 text-xs text-zinc-500">
-                      {link.transaction_2.date} · {formatCurrency(link.transaction_2.amount)}
+                      {link.transaction_2.date} ·{" "}
+                      {formatCurrency(link.transaction_2.amount)}
                     </p>
                   </td>
                   <td className="px-4 py-3 text-zinc-300">{link.link_type}</td>
@@ -197,7 +212,9 @@ export default function TransfersPage() {
             </tbody>
           </table>
           {links.length === 0 ? (
-            <div className="px-4 py-6 text-sm text-zinc-500">No confirmed transfer links yet.</div>
+            <div className="px-4 py-6 text-sm text-zinc-500">
+              No confirmed transfer links yet.
+            </div>
           ) : null}
         </div>
       </section>

@@ -1,11 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.database import Base, engine
 from app.routers import accounts, categories, dashboard, transactions, transfers, uploads
-
-# Create tables
-Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Expense Tracker", version="0.1.0")
 

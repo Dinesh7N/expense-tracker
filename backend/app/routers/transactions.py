@@ -60,11 +60,15 @@ def list_transactions(
         joinedload(Transaction.account), joinedload(Transaction.category)
     )
     query = query.filter(Transaction.is_active.is_(True))
+    account_joined = False
 
     if holder and holder.lower() != "all":
         query = query.join(Account).filter(Account.holder_name.ilike(holder))
+        account_joined = True
     if account_type and account_type.lower() != "all":
-        query = query.join(Account).filter(Account.account_type == account_type)
+        if not account_joined:
+            query = query.join(Account)
+        query = query.filter(Account.account_type == account_type)
     if category_id is not None:
         query = query.filter(Transaction.category_id == category_id)
     if section:
@@ -91,6 +95,8 @@ def list_transactions(
 
 @router.patch("/bulk", response_model=dict)
 def bulk_update_category(payload: BulkCategoryUpdate, db: Session = Depends(get_db)):
+    if payload.category_id is not None and db.get(Category, payload.category_id) is None:
+        raise HTTPException(400, "Category not found")
     count = (
         db.query(Transaction)
         .filter(Transaction.is_active.is_(True))
@@ -171,19 +177,18 @@ def tag_and_learn(transaction_id: int, payload: TagAndLearnRequest, db: Session 
     db.flush()
 
     # Retroactively apply to all uncategorized transactions matching this keyword
-    uncategorized = (
+    search_term = f"%{keyword}%"
+    matched = (
         db.query(Transaction)
         .filter(Transaction.is_active.is_(True))
         .filter(Transaction.category_id.is_(None))
         .filter(Transaction.id != transaction_id)
-        .all()
+        .filter(
+            Transaction.counterparty.ilike(search_term)
+            | Transaction.description.ilike(search_term)
+        )
+        .update({Transaction.category_id: payload.category_id}, synchronize_session="fetch")
     )
-    matched = 0
-    for other in uncategorized:
-        haystacks = [t.lower() for t in (other.counterparty, other.description) if t]
-        if any(keyword in h for h in haystacks):
-            other.category_id = payload.category_id
-            matched += 1
 
     db.commit()
     return TagAndLearnResponse(
